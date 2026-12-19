@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "মনবেলা",
+    "slug": "monbela",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "app.monbela.daily",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "ios": { "bundleIdentifier": "app.monbela.daily" },
+    "plugins": ["expo-secure-store"]
+  }
+}

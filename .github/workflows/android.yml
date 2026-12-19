@@ -1,0 +1,31 @@
+name: Android test APK
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm test
+      - run: npx expo prebuild -p android --no-install
+      - run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2
+        working-directory: android
+        env:
+          NODE_ENV: production
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Monbela-test-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
