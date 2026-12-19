@@ -1,31 +1,66 @@
 name: Android test APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 55
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - name: Find Monbela and check required files
+        id: app
+        shell: bash
+        run: |
+          set -eu
+          dir=.
+          if [[ -f Mon/App.js && ! -f App.js ]]; then dir=Mon; fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          cd "$dir"
+          missing=0
+          for file in package.json package-lock.json app.json App.js Art.js content.js core.js vault.js tests/core.mjs tests/vault.mjs; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Missing $dir/$file. Restore it from the extracted Mon folder."
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/setup-node@v6
         with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-java@v4
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
-      - uses: android-actions/setup-android@v3
-      - run: npm ci
-      - run: npm test
-      - run: npx expo prebuild -p android --no-install
-      - run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2
-        working-directory: android
+          java-version: '17'
+      - name: Check runner Android SDK
+        run: |
+          test -d "$ANDROID_HOME"
+          java -version
+          node --version
+          npm --version
+      - name: Install locked dependencies
+        working-directory: ${{ steps.app.outputs.dir }}
+        run: npm ci --no-audit --no-fund
+      - name: Test Monbela
+        working-directory: ${{ steps.app.outputs.dir }}
+        run: npm test
+      - name: Generate Android project
+        working-directory: ${{ steps.app.outputs.dir }}
+        run: npx expo prebuild -p android --no-install
+      - name: Assemble standalone test APK
+        working-directory: ${{ steps.app.outputs.dir }}/android
         env:
           NODE_ENV: production
-      - uses: actions/upload-artifact@v4
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --stacktrace --console=plain
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
         with:
           name: Monbela-test-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          path: ${{ steps.app.outputs.dir }}/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
